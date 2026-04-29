@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FJ 双轨节奏游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .header {
+            padding: 15px 30px;
+            background: rgba(0, 0, 0, 0.3);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(90deg, #e94560, #0f3460);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .score-board {
+            display: flex;
+            gap: 30px;
+            font-size: 18px;
+        }
+
+        .score-item {
+            text-align: center;
+        }
+
+        .score-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #e94560;
+        }
+
+        .game-area {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            position: relative;
+            width: 500px;
+            height: 600px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            overflow: hidden;
+            box-shadow: 0 0 50px rgba(233, 69, 96, 0.3);
+        }
+
+        #gameCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .upload-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+
+        .upload-area {
+            border: 3px dashed #e94560;
+            border-radius: 20px;
+            padding: 50px 80px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(233, 69, 96, 0.05);
+        }
+
+        .upload-area:hover {
+            border-color: #ff6b6b;
+            background: rgba(233, 69, 96, 0.15);
+            transform: scale(1.02);
+        }
+
+        .upload-icon {
+            font-size: 60px;
+            margin-bottom: 20px;
+        }
+
+        .upload-text {
+            font-size: 18px;
+            margin-bottom: 10px;
+        }
+
+        .upload-hint {
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        #audioInput {
+            display: none;
+        }
+
+        .game-buttons {
+            position: absolute;
+            bottom: 80px;
+            left: 0;
+            width: 100%;
+            display: flex;
+            justify-content: space-around;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .track-button {
+            width: 100px;
+            height: 60px;
+            border-radius: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 14px;
+            font-weight: bold;
+            opacity: 0.7;
+            transition: all 0.1s ease;
+        }
+
+        .track-button.left {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+        }
+
+        .track-button.right {
+            background: linear-gradient(135deg, #f093fb, #f5576c);
+        }
+
+        .track-button.active {
+            opacity: 1;
+            transform: scale(1.1);
+            box-shadow: 0 0 30px currentColor;
+        }
+
+        .feedback {
+            position: absolute;
+            top: 40%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 48px;
+            font-weight: bold;
+            opacity: 0;
+            z-index: 20;
+            pointer-events: none;
+            text-shadow: 0 0 20px currentColor;
+        }
+
+        .feedback.good {
+            color: #4ade80;
+            animation: feedbackPop 0.5s ease-out;
+        }
+
+        .feedback.miss {
+            color: #ef4444;
+            animation: feedbackPop 0.5s ease-out;
+        }
+
+        @keyframes feedbackPop {
+            0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+            20% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+            100% { opacity: 0; transform: translate(-50%, -80%) scale(1.5); }
+        }
+
+        .progress-bar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e94560, #ff6b6b);
+            width: 0%;
+            transition: width 0.1s linear;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: #e94560;
+        }
+
+        .keyboard-hint {
+            position: absolute;
+            bottom: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">FJ 双轨节奏游戏</div>
+            <div class="score-board">
+                <div class="score-item">
+                    <div>得分</div>
+                    <div class="score-value" id="scoreDisplay">0</div>
+                </div>
+                <div class="score-item">
+                    <div>Good</div>
+                    <div class="score-value" id="goodCount">0</div>
+                </div>
+                <div class="score-item">
+                    <div>Miss</div>
+                    <div class="score-value" id="missCount">0</div>
+                </div>
+            </div>
+            <div class="controls">
+                <button id="startBtn" style="padding: 10px 25px; background: linear-gradient(135deg, #e94560, #ff6b6b); border: none; border-radius: 25px; color: white; font-size: 16px; cursor: pointer; font-weight: bold; display: none;">开始游戏</button>
+                <button id="restartBtn" style="padding: 10px 25px; background: linear-gradient(135deg, #667eea, #764ba2); border: none; border-radius: 25px; color: white; font-size: 16px; cursor: pointer; font-weight: bold; display: none;">重新开始</button>
+            </div>
+        </div>
+        
+        <div class="game-area">
+            <div class="game-container">
+                <canvas id="gameCanvas"></canvas>
+                
+                <div class="upload-overlay" id="uploadOverlay">
+                    <label class="upload-area">
+                        <div class="upload-icon">🎵</div>
+                        <div class="upload-text">点击或拖拽上传音频文件</div>
+                        <div class="upload-hint">支持 MP3, WAV, OGG 等格式</div>
+                        <input type="file" id="audioInput" accept="audio/*">
+                    </label>
+                </div>
+                
+                <div class="game-buttons" id="gameButtons" style="display: none;">
+                    <div class="track-button left" id="leftButton">D 键</div>
+                    <div class="track-button right" id="rightButton">K 键</div>
+                </div>
+                
+                <div class="feedback" id="feedback"></div>
+                
+                <div class="progress-bar" id="progressBar" style="display: none;">
+                    <div class="progress-fill" id="progressFill"></div>
+                </div>
+                
+                <div class="keyboard-hint" id="keyboardHint" style="display: none;">使用 D (左轨) 和 K (右轨) 按键</div>
+                
+                <div class="loading" id="loading" style="display: none;">分析中...</div>
+            </div>
+        </div>
+    </div>
+
+    <audio id="audioPlayer" style="display: none;"></audio>
+
+    <script>
+        class FJRhythmGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.audioPlayer = document.getElementById('audioPlayer');
+                this.uploadOverlay = document.getElementById('uploadOverlay');
+                this.uploadArea = document.querySelector('.upload-area');
+                this.audioInput = document.getElementById('audioInput');
+                this.loading = document.getElementById('loading');
+                this.startBtn = document.getElementById('startBtn');
+                this.restartBtn = document.getElementById('restartBtn');
+                this.gameButtons = document.getElementById('gameButtons');
+                this.progressBar = document.getElementById('progressBar');
+                this.progressFill = document.getElementById('progressFill');
+                this.keyboardHint = document.getElementById('keyboardHint');
+                this.feedback = document.getElementById('feedback');
+                this.leftButton = document.getElementById('leftButton');
+                this.rightButton = document.getElementById('rightButton');
+                
+                this.scoreDisplay = document.getElementById('scoreDisplay');
+                this.goodCount = document.getElementById('goodCount');
+                this.missCount = document.getElementById('missCount');
+                
+                this.notes = [];
+                this.activeNotes = [];
+                this.score = 0;
+                this.good = 0;
+                this.miss = 0;
+                this.isPlaying = false;
+                this.isReady = false;
+                this.audioData = null;
+                this.startTime = 0;
+                this.lastTime = 0;
+                
+                this.resizeCanvas();
+                window.addEventListener('resize', () => this.resizeCanvas());
+                
+                this.setupEventListeners();
+                
+                this.JUDGMENT_WINDOW = 0.15;
+                this.HIT_ZONE_Y = 0.85;
+                this.NOTE_SPEED = 300;
+            }
+            
+            resizeCanvas() {
+                const container = this.canvas.parentElement;
+                const rect = container.getBoundingClientRect();
+                this.canvas.width = rect.width;
+                this.canvas.height = rect.height;
+            }
+            
+            setupEventListeners() {
+                this.uploadArea.addEventListener('click', () => {
+                    this.audioInput.click();
+                });
+                
+                this.uploadArea.addEventListener('dragover', (e) => {
+                    e.preventDefault();
+                    this.uploadArea.style.borderColor = '#4ade80';
+                });
+                
+                this.uploadArea.addEventListener('dragleave', (e) => {
+                    e.preventDefault();
+                    this.uploadArea.style.borderColor = '#e94560';
+                });
+                
+                this.uploadArea.addEventListener('drop', (e) => {
+                    e.preventDefault();
+                    this.uploadArea.style.borderColor = '#e94560';
+                    const files = e.dataTransfer.files;
+                    if (files.length > 0 && files[0].type.startsWith('audio/')) {
+                        this.handleAudioFile(files[0]);
+                    }
+                });
+                
+                this.audioInput.addEventListener('change', (e) => {
+                    const files = e.target.files;
+                    if (files.length > 0) {
+                        this.handleAudioFile(files[0]);
+                    }
+                });
+                
+                this.startBtn.addEventListener('click', () => {
+                    this.startGame();
+                });
+                
+                this.restartBtn.addEventListener('click', () => {
+                    this.restartGame();
+                });
+                
+                document.addEventListener('keydown', (e) => {
+                    if (this.isPlaying) {
+                        if (e.key.toLowerCase() === 'd') {
+                            this.handleInput(0);
+                            this.animateButton(this.leftButton);
+                        } else if (e.key.toLowerCase() === 'k') {
+                            this.handleInput(1);
+                            this.animateButton(this.rightButton);
+                        }
+                    }
+                });
+            }
+            
+            animateButton(button) {
+                button.classList.add('active');
+                setTimeout(() => {
+                    button.classList.remove('active');
+                }, 150);
+            }
+            
+            async handleAudioFile(file) {
+                this.loading.style.display = 'block';
+                this.uploadOverlay.style.display = 'none';
+                
+                const formData = new FormData();
+                formData.append('audio', file);
+                
+                try {
+                    const response = await fetch('/api/analyze', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    
+                    if (!response.ok) {
+                        throw new Error('音频分析失败');
+                    }
+                    
+                    this.audioData = await response.json();
+                    console.log('音频分析结果:', this.audioData);
+                    
+                    this.notes = this.audioData.notes || [];
+                    this.notes.sort((a, b) => a.time - b.time);
+                    
+                    const url = URL.createObjectURL(file);
+                    this.audioPlayer.src = url;
+                    
+                    this.loading.style.display = 'none';
+                    this.isReady = true;
+                    this.startBtn.style.display = 'block';
+                    
+                } catch (error) {
+                    console.error('错误:', error);
+                    this.loading.style.display = 'none';
+                    this.uploadOverlay.style.display = 'flex';
+                    alert('音频分析失败: ' + error.message);
+                }
+            }
+            
+            startGame() {
+                this.resetGame();
+                this.isPlaying = true;
+                this.startBtn.style.display = 'none';
+                this.restartBtn.style.display = 'block';
+                this.gameButtons.style.display = 'flex';
+                this.progressBar.style.display = 'block';
+                this.keyboardHint.style.display = 'block';
+                this.uploadOverlay.style.display = 'none';
+                
+                this.audioPlayer.currentTime = 0;
+                this.audioPlayer.play();
+                this.startTime = performance.now();
+                this.lastTime = 0;
+                
+                this.gameLoop();
+            }
+            
+            resetGame() {
+                this.activeNotes = [];
+                this.score = 0;
+                this.good = 0;
+                this.miss = 0;
+                this.updateScore();
+            }
+            
+            restartGame() {
+                this.audioPlayer.pause();
+                this.audioPlayer.currentTime = 0;
+                this.isPlaying = false;
+                
+                this.resetGame();
+                
+                setTimeout(() => {
+                    this.startGame();
+                }, 100);
+            }
+            
+            gameLoop() {
+                if (!this.isPlaying) return;
+                
+                const currentTime = (performance.now() - this.startTime) / 1000;
+                const audioTime = this.audioPlayer.currentTime;
+                
+                const progress = (audioTime / this.audioData.duration) * 100;
+                this.progressFill.style.width = progress + '%';
+                
+                this.spawnNotes(audioTime);
+                this.updateNotes(audioTime);
+                this.checkMissedNotes(audioTime);
+                this.render();
+                
+                if (this.audioPlayer.ended || progress >= 99) {
+                    this.endGame();
+                    return;
+                }
+                
+                requestAnimationFrame(() => this.gameLoop());
+            }
+            
+            spawnNotes(currentTime) {
+                const leadTime = this.calculateLeadTime();
+                
+                for (let i = 0; i < this.notes.length; i++) {
+                    const note = this.notes[i];
+                    if (!note.spawned && note.time <= currentTime + leadTime) {
+                        this.activeNotes.push({
+                            ...note,
+                            spawned: true,
+                            hit: false,
+                            missed: false,
+                            y: -50
+                        });
+                        note.spawned = true;
+                    }
+                }
+            }
+            
+            calculateLeadTime() {
+                const hitZoneY = this.canvas.height * this.HIT_ZONE_Y;
+                return hitZoneY / this.NOTE_SPEED;
+            }
+            
+            updateNotes(currentTime) {
+                const hitZoneY = this.canvas.height * this.HIT_ZONE_Y;
+                const leadTime = this.calculateLeadTime();
+                
+                this.activeNotes.forEach(note => {
+                    if (note.hit || note.missed) return;
+                    
+                    const timeUntilHit = note.time - currentTime;
+                    const progress = 1 - (timeUntilHit / leadTime);
+                    
+                    note.y = -50 + progress * (hitZoneY + 50);
+                });
+            }
+            
+            checkMissedNotes(currentTime) {
+                this.activeNotes.forEach(note => {
+                    if (note.hit || note.missed) return;
+                    
+                    if (currentTime > note.time + this.JUDGMENT_WINDOW) {
+                        note.missed = true;
+                        this.handleMiss();
+                    }
+                });
+            }
+            
+            handleInput(track) {
+                const currentTime = this.audioPlayer.currentTime;
+                
+                let closestNote = null;
+                let closestDistance = Infinity;
+                
+                for (const note of this.activeNotes) {
+                    if (note.hit || note.missed) continue;
+                    if (note.track !== track) continue;
+                    
+                    const distance = Math.abs(note.time - currentTime);
+                    if (distance <= this.JUDGMENT_WINDOW && distance < closestDistance) {
+                        closestDistance = distance;
+                        closestNote = note;
+                    }
+                }
+                
+                if (closestNote) {
+                    closestNote.hit = true;
+                    this.handleGood();
+                }
+            }
+            
+            handleGood() {
+                this.good++;
+                this.score += 100;
+                this.updateScore();
+                this.showFeedback('good');
+            }
+            
+            handleMiss() {
+                this.miss++;
+                this.score = Math.max(0, this.score - 50);
+                this.updateScore();
+                this.showFeedback('miss');
+            }
+            
+            updateScore() {
+                this.scoreDisplay.textContent = this.score;
+                this.goodCount.textContent = this.good;
+                this.missCount.textContent = this.miss;
+            }
+            
+            showFeedback(type) {
+                this.feedback.textContent = type === 'good' ? 'GOOD!' : 'MISS';
+                this.feedback.className = 'feedback ' + type;
+                
+                setTimeout(() => {
+                    this.feedback.className = 'feedback';
+                }, 500);
+            }
+            
+            render() {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+                
+                this.drawTracks();
+                this.drawHitZone();
+                this.drawNotes();
+            }
+            
+            drawTracks() {
+                const centerX = this.canvas.width / 2;
+                const trackWidth = 80;
+                const trackGap = 120;
+                
+                this.ctx.fillStyle = 'rgba(102, 126, 234, 0.1)';
+                this.ctx.fillRect(centerX - trackGap - trackWidth, 0, trackWidth, this.canvas.height);
+                
+                this.ctx.fillStyle = 'rgba(240, 147, 251, 0.1)';
+                this.ctx.fillRect(centerX + trackGap, 0, trackWidth, this.canvas.height);
+                
+                this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+                this.ctx.lineWidth = 2;
+                
+                this.ctx.beginPath();
+                this.ctx.moveTo(centerX - trackGap, 0);
+                this.ctx.lineTo(centerX - trackGap, this.canvas.height);
+                this.ctx.stroke();
+                
+                this.ctx.beginPath();
+                this.ctx.moveTo(centerX - trackGap - trackWidth, 0);
+                this.ctx.lineTo(centerX - trackGap - trackWidth, this.canvas.height);
+                this.ctx.stroke();
+                
+                this.ctx.beginPath();
+                this.ctx.moveTo(centerX + trackGap, 0);
+                this.ctx.lineTo(centerX + trackGap, this.canvas.height);
+                this.ctx.stroke();
+                
+                this.ctx.beginPath();
+                this.ctx.moveTo(centerX + trackGap + trackWidth, 0);
+                this.ctx.lineTo(centerX + trackGap + trackWidth, this.canvas.height);
+                this.ctx.stroke();
+            }
+            
+            drawHitZone() {
+                const hitZoneY = this.canvas.height * this.HIT_ZONE_Y;
+                const centerX = this.canvas.width / 2;
+                const trackWidth = 80;
+                const trackGap = 120;
+                
+                const gradient = this.ctx.createLinearGradient(0, hitZoneY - 30, 0, hitZoneY + 30);
+                gradient.addColorStop(0, 'rgba(233, 69, 96, 0)');
+                gradient.addColorStop(0.5, 'rgba(233, 69, 96, 0.3)');
+                gradient.addColorStop(1, 'rgba(233, 69, 96, 0)');
+                
+                this.ctx.fillStyle = gradient;
+                this.ctx.fillRect(0, hitZoneY - 30, this.canvas.width, 60);
+                
+                this.ctx.strokeStyle = '#e94560';
+                this.ctx.lineWidth = 3;
+                this.ctx.shadowColor = '#e94560';
+                this.ctx.shadowBlur = 10;
+                
+                this.ctx.beginPath();
+                this.ctx.moveTo(centerX - trackGap - trackWidth, hitZoneY);
+                this.ctx.lineTo(centerX - trackGap, hitZoneY);
+                this.ctx.stroke();
+                
+                this.ctx.beginPath();
+                this.ctx.moveTo(centerX + trackGap, hitZoneY);
+                this.ctx.lineTo(centerX + trackGap + trackWidth, hitZoneY);
+                this.ctx.stroke();
+                
+                this.ctx.shadowBlur = 0;
+            }
+            
+            drawNotes() {
+                const centerX = this.canvas.width / 2;
+                const trackWidth = 80;
+                const trackGap = 120;
+                const noteRadius = 30;
+                
+                this.activeNotes.forEach(note => {
+                    if (note.missed) return;
+                    
+                    const trackX = note.track === 0 
+                        ? centerX - trackGap - trackWidth / 2 
+                        : centerX + trackGap + trackWidth / 2;
+                    
+                    const gradient = this.ctx.createRadialGradient(
+                        trackX, note.y, 0,
+                        trackX, note.y, noteRadius
+                    );
+                    
+                    if (note.track === 0) {
+                        gradient.addColorStop(0, 'rgba(102, 126, 234, 1)');
+                        gradient.addColorStop(0.7, 'rgba(118, 75, 162, 1)');
+                        gradient.addColorStop(1, 'rgba(102, 126, 234, 0)');
+                    } else {
+                        gradient.addColorStop(0, 'rgba(240, 147, 251, 1)');
+                        gradient.addColorStop(0.7, 'rgba(245, 87, 108, 1)');
+                        gradient.addColorStop(1, 'rgba(240, 147, 251, 0)');
+                    }
+                    
+                    this.ctx.fillStyle = gradient;
+                    this.ctx.beginPath();
+                    this.ctx.arc(trackX, note.y, noteRadius, 0, Math.PI * 2);
+                    this.ctx.fill();
+                    
+                    if (!note.hit) {
+                        this.ctx.shadowColor = note.track === 0 ? '#667eea' : '#f093fb';
+                        this.ctx.shadowBlur = 15;
+                        
+                        this.ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                        this.ctx.lineWidth = 2;
+                        this.ctx.beginPath();
+                        this.ctx.arc(trackX, note.y, noteRadius - 5, 0, Math.PI * 2);
+                        this.ctx.stroke();
+                        
+                        this.ctx.shadowBlur = 0;
+                    }
+                });
+            }
+            
+            endGame() {
+                this.isPlaying = false;
+                this.audioPlayer.pause();
+                
+                setTimeout(() => {
+                    alert(`游戏结束！\n\n得分: ${this.score}\nGood: ${this.good}\nMiss: ${this.miss}`);
+                }, 500);
+            }
+        }
+        
+        window.addEventListener('load', () => {
+            new FJRhythmGame();
+        });
+    </script>
+</body>
+</html>
